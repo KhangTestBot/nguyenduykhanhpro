@@ -760,10 +760,12 @@ def download_video_from_url(
             base_opts['socket_timeout'] = 30
             base_opts['retries'] = 5
             base_opts['fragment_retries'] = 5
+            # BẮT BUỘC: Bilibili Akamai CDN yêu cầu header HTTP Range (206 Partial Content),
+            # nếu không đặt http_chunk_size sẽ bị trả về HTTP Error 403: Forbidden!
+            base_opts['http_chunk_size'] = 4 * 1024 * 1024
             base_opts['http_headers'] = {
-                'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+                'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
                 'Referer': 'https://www.bilibili.com/',
-                'Origin': 'https://www.bilibili.com',
             }
             # Ưu tiên AV1 (100026) và AVC/H.264 (30080) 1080p vì CDN tải cực kỳ ổn định.
             # Không ưu tiên HEVC (30077) vì CDN Bilibili thường ngắt kết nối sau 450KB với người dùng ngoài Trung Quốc.
@@ -772,15 +774,17 @@ def download_video_from_url(
                 "bestvideo[vcodec^=avc1][height<=1080]+bestaudio/"
                 "bestvideo[height<=1080]+bestaudio/"
                 "bestvideo[height<=720]+bestaudio/"
-                "bestvideo+bestaudio"
+                "bestvideo+bestaudio/best"
             )
             base_opts['format'] = bili_format
+            bili_cookie_kwargs = {"cookiefile": cookie_file} if cookie_file else {}
             
             download_strategies = [
                 {
-                    "name": "Bilibili Full HD 1080p (AV1/AVC Siêu Tốc)",
+                    "name": "Bilibili Full HD 1080p (Range-Chunk Bypass 403)",
                     "opts": {
                         "format": bili_format,
+                        **bili_cookie_kwargs
                     }
                 },
                 {
@@ -800,13 +804,15 @@ def download_video_from_url(
                 {
                     "name": "Bilibili 720p HD",
                     "opts": {
-                        "format": "bestvideo[height<=720]+bestaudio/bestvideo+bestaudio"
+                        "format": "bestvideo[height<=720]+bestaudio/bestvideo+bestaudio/best",
+                        **bili_cookie_kwargs
                     }
                 },
                 {
                     "name": "Bilibili Universal Stream",
                     "opts": {
-                        "format": "bestvideo+bestaudio/best"
+                        "format": "bestvideo+bestaudio/best",
+                        **bili_cookie_kwargs
                     }
                 }
             ]
